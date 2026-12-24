@@ -141,6 +141,13 @@ class Magazine
     private DateTime dateofcoming;
     private int tirage;
     private Article[] statelist;
+    public bool this[Frequency index]
+    {
+        get
+        {
+            return comingout == index;
+        }
+    }
 
     public double Srating
     {
@@ -203,4 +210,4 @@ class Magazine
         tirage = 0;
     }
     
-}
+}/////тест
