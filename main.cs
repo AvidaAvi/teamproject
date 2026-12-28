@@ -1,144 +1,129 @@
-using System;
-
-enum Frequency
-{
-    Weekly,
-    Monthly,
-    Yearly
-}
-
-public class CustomNullException : Exception
-{
-    public CustomNullException() 
-        : base("Значение не может быть null.") { }
-
-    public CustomNullException(string message) 
-        : base(message) { }
-
-    public CustomNullException(string message, Exception innerException) 
-        : base(message, innerException) { }
-}
-
-public class Person
-{
-    private string _Name;
-    private string _Surname;
-    private DateTime _BirthDate;
-
-    public Person(string name, string sur, DateTime bd)
-    {
-        Name = name;
-        Surname = sur;
-        BirthDate = bd;
-    }
-
-    public Person()
-    {
-        _Name = "Александр";
-        _Surname = "Иванов";
-        _BirthDate = new DateTime(2000, 01, 01);
-    }
-
-    public string Name
-    {
-        get { return _Name; }
-        set
-        {
-            if (value == null)
-            {
-                throw new CustomNullException("Имя не может быть null");
-            }
-            _Name = value;
-        }
-    }
-
-    public string Surname
-    {
-        get { return _Surname; }
-        set
-        {
-            if (value == null)
-            {
-                throw new CustomNullException("Фамилия не может быть null");
-            }
-            _Surname = value;
-        }
-    }
-
-    public DateTime BirthDate
-    {
-        get { return _BirthDate; }
-        set
-        {
-            if (value == default || value > DateTime.Now)
-            {
-                throw new ArgumentException("Некорректная дата рождения.");
-            }
-            _BirthDate = value;
-        }
-    }
-
-    public override string ToString()
-    {
-        return $"Имя:{_Name},Фамилия:{_Surname}, Дата рождения{_BirthDate} ";
-    }
-
-    public virtual string ToShortString()
-    {
-        return $"{_Name},{_Surname}";
-    }
-}
-
-public class Article
-{
-    
-}
 class Program
 {
     static void Main()
     {
-        Magazine magazine = new Magazine();
+        DateTime date = DateTime.Today;
 
+        Edition first = new Edition("Наука и жизнь", date, 15000);
+        Edition second = new Edition("Наука и жизнь", date, 15000);
+
+        Console.WriteLine($"Ссылки совпадают: {ReferenceEquals(first, second)}");
+        Console.WriteLine($"Данные совпадают: {first.Equals(second)}");
+        Console.WriteLine($"Проверка ==: {first == second}");
+        Console.WriteLine($"Проверка !=: {first != second}");
+        Console.WriteLine($"Хеш-коды: {first.GetHashCode()} и {second.GetHashCode()}");
+
+        try
+        {
+            first.Tirage = -10;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine(ex.Message);
+        }
+
+        Magazine magazine = new Magazine("Наука и жизнь", Frequency.Monthly, date, 15000);
+
+        Console.WriteLine("\nКраткая информация о журнале:");
         Console.WriteLine(magazine.ToShortString());
 
-        Console.WriteLine("\nПериодичность выхода журнала:");
         Console.WriteLine($"Еженедельно: {magazine[Frequency.Weekly]}");
         Console.WriteLine($"Ежемесячно: {magazine[Frequency.Monthly]}");
         Console.WriteLine($"Ежегодно: {magazine[Frequency.Yearly]}");
 
+        Person ivan = new Person("Иван", "Иванов", new DateTime(2000, 5, 15));
+        Person anna = new Person("Анна", "Петрова", new DateTime(1999, 3, 10));
+        Person olga = new Person("Ольга", "Соколова", new DateTime(1995, 4, 12));
+
         magazine.Mname = "Наука и жизнь";
         magazine.Comingout = Frequency.Weekly;
-        magazine.Dateofcoming = DateTime.Today;
+        magazine.Dateofcoming = date;
         magazine.Tirage = 15000;
 
-        Person author1 = new Person("Иван", "Иванов", new DateTime(2000, 5, 15));
-        Person author2 = new Person("Анна", "Петрова", new DateTime(1999, 3, 10));
+        magazine.Editors = new ArrayList { ivan };
+        magazine.AddEditors(olga);
 
-        magazine.Statelist = new Article[]
+        Article article = new Article(ivan, "Космос", 4.5);
+
+        magazine.Statelist = new ArrayList
         {
-            new Article(author1, "Космос", 4.5),
-            new Article(author2, "Программирование", 4.8)
+            article,
+            new Article(anna, "Программирование", 4.8)
         };
 
-        Console.WriteLine("\nИнформация о журнале:");
+        Console.WriteLine("\nЖурнал до добавления статей:");
         Console.WriteLine(magazine.ToString());
 
         magazine.AddArticles(
-            new Article(author1, "Искусственный интеллект", 5.0),
-            new Article(author2, "Новые технологии", 4.7)
+            new Article(ivan, "Новые технологии в космосе", 5.0),
+            new Article(anna, "Новые технологии в медицине", 4.7)
         );
 
         Console.WriteLine("\nПосле добавления статей:");
         Console.WriteLine(magazine.ToString());
         Console.WriteLine($"Средний рейтинг: {magazine.Srating:F2}");
+        Console.WriteLine($"Данные издания: {magazine.Edition}");
+
+        Magazine copy = (Magazine)magazine.DeepCopy();
+
+        magazine.Tirage = 20000;
+        article.StateName = "Космос и планеты";
+        ivan.Surname = "Орлов";
+
+        Console.WriteLine("\nКопия журнала:");
+        Console.WriteLine(copy.ToString());
+
+        Console.WriteLine("\nИзменённый оригинал:");
+        Console.WriteLine(magazine.ToString());
+
+        Console.WriteLine("\nСтатьи с рейтингом выше 4,7:");
+
+        foreach (Article item in magazine.GetArticles(4.7))
+        {
+            Console.WriteLine(item);
+        }
+
+        Console.WriteLine("\nСтатьи со словами «Новые технологии»:");
+
+        foreach (Article item in magazine.GetArticles("Новые технологии"))
+        {
+            Console.WriteLine(item);
+        }
+
+        Console.WriteLine("\nСтатьи авторов, которые не входят в редакцию:");
+
+        foreach (Article item in magazine)
+        {
+            Console.WriteLine(item);
+        }
+
+        Console.WriteLine("\nСтатьи редакторов:");
+
+        foreach (Article item in magazine.EditorArticles())
+        {
+            Console.WriteLine(item);
+        }
+
+        Console.WriteLine("\nРедакторы без статей:");
+
+        foreach (Person editor in magazine.EditorsWithoutArticles())
+        {
+            Console.WriteLine(editor);
+        }
 
         int nrow, ncolumn;
 
         while (true)
         {
-            Console.WriteLine("\nВведите число строк и столбцов через пробел, запятую или ;");
+            Console.WriteLine("\nВведите число строк и столбцов через пробел, запятую или точку с запятой:");
 
-            string input = Console.ReadLine() ?? "";
+            var input = Console.ReadLine();
+
+            if (input == null)
+            {
+                return;
+            }
+
             string[] parts = input.Split(new char[] { ' ', ',', ';' },
                 StringSplitOptions.RemoveEmptyEntries);
 
@@ -151,7 +136,7 @@ class Program
                 break;
             }
 
-            Console.WriteLine("Неверный ввод, попробуйте ещё раз.");
+            Console.WriteLine("Введите два положительных целых числа.");
         }
 
         Article[] arr1 = new Article[nrow * ncolumn];
@@ -174,16 +159,20 @@ class Program
             }
         }
 
-        int start = Environment.TickCount;
+        var timer = new System.Diagnostics.Stopwatch();
+
+        timer.Start();
 
         for (int i = 0; i < arr1.Length; i++)
         {
             arr1[i].Rating = 5;
         }
 
-        int time1 = Environment.TickCount - start;
+        timer.Stop();
 
-        start = Environment.TickCount;
+        double time1 = timer.Elapsed.TotalMilliseconds;
+
+        timer.Restart();
 
         for (int i = 0; i < nrow; i++)
         {
@@ -193,9 +182,11 @@ class Program
             }
         }
 
-        int time2 = Environment.TickCount - start;
+        timer.Stop();
 
-        start = Environment.TickCount;
+        double time2 = timer.Elapsed.TotalMilliseconds;
+
+        timer.Restart();
 
         for (int i = 0; i < nrow; i++)
         {
@@ -205,12 +196,14 @@ class Program
             }
         }
 
-        int time3 = Environment.TickCount - start;
+        timer.Stop();
+
+        double time3 = timer.Elapsed.TotalMilliseconds;
 
         Console.WriteLine($"\nСтрок: {nrow}, столбцов: {ncolumn}");
-        Console.WriteLine($"Всего элементов: {arr1.Length}");
-        Console.WriteLine($"Одномерный массив: {time1} мс");
-        Console.WriteLine($"Прямоугольный массив: {time2} мс");
-        Console.WriteLine($"Ступенчатый массив: {time3} мс");
+        Console.WriteLine($"Элементов в каждом массиве: {arr1.Length}");
+        Console.WriteLine($"Одномерный массив: {time1:F4} мс");
+        Console.WriteLine($"Прямоугольный массив: {time2:F4} мс");
+        Console.WriteLine($"Ступенчатый массив: {time3:F4} мс");
     }
 }
