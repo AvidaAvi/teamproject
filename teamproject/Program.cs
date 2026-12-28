@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 
 enum Frequency
 {
@@ -6,6 +7,12 @@ enum Frequency
     Monthly,
     Yearly,
     nofreaq
+}
+
+public interface IRateAndCopy
+{
+    double Rating { get; }
+    object DeepCopy();
 }
 
 public class CustomNullException : Exception
@@ -22,8 +29,8 @@ public class CustomNullException : Exception
 
 public class Person
 {
-    private string _Name;
-    private string _Surname;
+    private string _Name = "";
+    private string _Surname = "";
     private DateTime _BirthDate;
 
     public Person(string name, string sur, DateTime bd)
@@ -32,6 +39,7 @@ public class Person
         Surname = sur;
         BirthDate = bd;
     }
+
 
     public Person()
     {
@@ -79,9 +87,38 @@ public class Person
         }
     }
 
+    public override bool Equals(object? obj)
+    {
+        if (obj is not Person person)
+        {
+            return false;
+        }
+        return _Name == person.Name && _Surname == person.Surname && _BirthDate == person.BirthDate;
+    }
+
+    public static bool operator ==(Person? first, Person? second)
+    {
+        return object.Equals(first, second);
+    }
+
+    public static bool operator !=(Person? first, Person? second)
+    {
+        return !(first == second);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(_Name, _Surname, _BirthDate);
+    }
+
+    public virtual object DeepCopy()
+    {
+        return new Person(_Name, _Surname, _BirthDate);
+    }
+
     public override string ToString()
     {
-        return $"Имя:{_Name},Фамилия:{_Surname}, Дата рождения{_BirthDate} ";
+        return $"Имя: {_Name}, фамилия: {_Surname}, дата рождения: {_BirthDate:d}";
     }
 
     public virtual string ToShortString()
@@ -90,7 +127,7 @@ public class Person
     }
 }
 
-public class Article
+public class Article : IRateAndCopy
 {
     private Person autor;
     private string stateName;
@@ -128,53 +165,38 @@ public class Article
         rating = 0.0;
     }
 
+    public virtual object DeepCopy()
+    {
+        return new Article((Person)autor.DeepCopy(), stateName, rating);
+    }
+
     public override string ToString()
     {
-        return $"автор:{autor},имя статьи:{stateName},Рэйтинг:{rating}";
+        return $"Автор: {autor}, название статьи: {stateName}, рейтинг: {rating}";
     }
 }
 
-class Magazine
+public class Edition
 {
-    private string mname;
-    private Frequency comingout;
-    private DateTime dateofcoming;
-    private int tirage;
-    private Article[] statelist;
-    public bool this[Frequency index]
+    protected string mname = "";
+    protected DateTime dateofcoming;
+    protected int tirage;
+
+    public Edition(string Mname, DateTime Dateofcoming, int Tirage)
     {
-        get
-        {
-            return comingout == index;
-        }
+        this.Mname = Mname;
+        dateofcoming = Dateofcoming;
+        this.Tirage = Tirage;
     }
 
-    public double Srating
+    public Edition() : this("Нет имени", DateTime.Today, 0)
     {
-        get
-        {
-            var counter = 0.0;
-            var sumrating = 0.0;
-            foreach (var item in statelist)
-            {
-                counter += 1;
-                sumrating+= item.Rating;
-            }
-
-            sumrating /= counter;
-            return sumrating;
-        }
     }
+
     public string Mname
     {
         get => mname;
         set => mname = value ?? throw new ArgumentNullException(nameof(value));
-    }
-
-    public Frequency Comingout
-    {
-        get => comingout;
-        set => comingout = value;
     }
 
     public DateTime Dateofcoming
@@ -186,28 +208,276 @@ class Magazine
     public int Tirage
     {
         get => tirage;
-        set => tirage = value;
+        set
+        {
+            if (value < 0)
+            {
+                throw new ArgumentException("Тираж должен быть равен нулю или больше.");
+            }
+            tirage = value;
+        }
     }
 
-    public Article[] Statelist
+    public override bool Equals(object? obj)
+    {
+        if (obj is not Edition edition)
+        {
+            return false;
+        }
+        return mname == edition.Mname && dateofcoming == edition.Dateofcoming && tirage == edition.Tirage;
+    }
+
+    public static bool operator ==(Edition? first, Edition? second)
+    {
+        return object.Equals(first, second);
+    }
+
+    public static bool operator !=(Edition? first, Edition? second)
+    {
+        return !(first == second);
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(mname, dateofcoming, tirage);
+    }
+
+    public virtual object DeepCopy()
+    {
+        return new Edition(mname, dateofcoming, tirage);
+    }
+
+    public override string ToString()
+    {
+        return $"Название: {mname}, дата выхода: {dateofcoming:d}, тираж: {tirage}";
+    }
+}
+
+class Magazine : Edition, IRateAndCopy, IEnumerable
+{
+    private Frequency comingout;
+    private ArrayList statelist = new ArrayList();
+    private ArrayList editors = new ArrayList();
+
+    public bool this[Frequency index]
+    {
+        get
+        {
+            return comingout == index;
+        }
+    }
+
+    public double Rating
+    {
+        get
+        {
+            if (statelist.Count == 0)
+            {
+                return 0;
+            }
+
+            var sumrating = 0.0;
+            foreach (Article item in statelist)
+            {
+                sumrating += item.Rating;
+            }
+            return sumrating / statelist.Count;
+        }
+    }
+
+    public double Srating
+    {
+        get => Rating;
+    }
+
+    public Frequency Comingout
+    {
+        get => comingout;
+        set => comingout = value;
+    }
+
+    public Edition Edition
+    {
+        get => new Edition(mname, dateofcoming, tirage);
+        set
+        {
+            Mname = value.Mname;
+            Dateofcoming = value.Dateofcoming;
+            Tirage = value.Tirage;
+        }
+    }
+
+    public ArrayList Statelist
     {
         get => statelist;
         set => statelist = value ?? throw new ArgumentNullException(nameof(value));
     }
 
-    public Magazine(string Mname, Frequency Comingout, DateTime Dateofcoming, int Tirage)
+    public ArrayList Editors
     {
-        mname = Mname;
-        comingout = Comingout;
-        dateofcoming = Dateofcoming;
-        tirage = Tirage;
+        get => editors;
+        set => editors = value ?? throw new ArgumentNullException(nameof(value));
     }
+
+    public Magazine(string Mname, Frequency Comingout, DateTime Dateofcoming, int Tirage)
+        : base(Mname, Dateofcoming, Tirage)
+    {
+        comingout = Comingout;
+    }
+
     public Magazine()
     {
-        mname = "Нет имени";
         comingout = Frequency.nofreaq;
-        dateofcoming = DateTime.Today;
-        tirage = 0;
     }
-    
-}/////тест
+
+    public void AddArticles(params Article[] articles)
+    {
+        statelist.AddRange(articles);
+    }
+
+    public void AddEditors(params Person[] persons)
+    {
+        editors.AddRange(persons);
+    }
+
+    public override object DeepCopy()
+    {
+        Magazine copy = new Magazine(mname, comingout, dateofcoming, tirage);
+        foreach (Person editor in editors)
+        {
+            copy.editors.Add(editor.DeepCopy());
+        }
+
+        foreach (Article item in statelist)
+        {
+            copy.statelist.Add(item.DeepCopy());
+        }
+        return copy;
+    }
+
+    public virtual string ToShortString()
+    {
+        return $"{base.ToString()}, периодичность: {comingout}, средний рейтинг: {Rating}";
+    }
+
+    public override string ToString()
+    {
+        string text = ToShortString() + "\nРедакторы:";
+        foreach (Person editor in editors)
+        {
+            text += "\n" + editor;
+        }
+
+        text += "\nСтатьи:";
+        foreach (Article item in statelist)
+        {
+            text += "\n" + item;
+        }
+        return text;
+    }
+
+    public IEnumerable GetArticles(double rating)
+    {
+        foreach (Article item in statelist)
+        {
+            if (item.Rating > rating)
+            {
+                yield return item;
+            }
+        }
+    }
+
+    public IEnumerable GetArticles(string name)
+    {
+        foreach (Article item in statelist)
+        {
+            if (item.StateName.Contains(name))
+            {
+                yield return item;
+            }
+        }
+    }
+
+    public IEnumerable EditorArticles()
+    {
+        foreach (Article item in statelist)
+        {
+            if (editors.Contains(item.Autor))
+            {
+                yield return item;
+            }
+        }
+    }
+
+    public IEnumerable EditorsWithoutArticles()
+    {
+        foreach (Person editor in editors)
+        {
+            bool found = false;
+            foreach (Article item in statelist)
+            {
+                if (editor == item.Autor)
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                yield return editor;
+            }
+        }
+    }
+
+    public IEnumerator GetEnumerator()
+    {
+        return new MagazineEnumerator(statelist, editors);
+    }
+}
+
+class MagazineEnumerator : IEnumerator
+{
+    private ArrayList statelist;
+    private ArrayList editors;
+    private int index = -1;
+
+    public MagazineEnumerator(ArrayList statelist, ArrayList editors)
+    {
+        this.statelist = statelist;
+        this.editors = editors;
+    }
+
+    public object Current
+    {
+        get
+        {
+            if (index < 0 || index >= statelist.Count)
+            {
+                throw new InvalidOperationException();
+            }
+            return statelist[index]!;
+        }
+    }
+
+    public bool MoveNext()
+    {
+        while (index < statelist.Count - 1)
+        {
+            index++;
+            Article item = (Article)Current;
+            if (!editors.Contains(item.Autor))
+            {
+                return true;
+            }
+        }
+
+        index = statelist.Count;
+        return false;
+    }
+
+    public void Reset()
+    {
+        index = -1;
+    }
+}
